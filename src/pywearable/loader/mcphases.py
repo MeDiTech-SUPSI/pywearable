@@ -1,3 +1,4 @@
+import ast
 from pathlib import Path
 from typing import Literal, Union
 
@@ -71,12 +72,64 @@ class MCPhasesLoader(BaseLoader):
         return self.subject_info
 
     def load_sleep_stages(
-        self, user_id, start_date=None, end_date=None
+        self,
+        user_id,
+        start_date=None,
+        end_date=None,
+        source: Literal["raw", "processed"] = "processed",
     ) -> pd.DataFrame:
         sleep = self.load_sleep_summaries(
-            user_id=user_id, start_date=start_date, end_date=end_date
+            user_id=user_id, drop_duplicates=False  # , source=source
         )
-        # We need to normalize sleep levels
+        print(sleep)
+        print(sleep.columns)
+        # One row per sleep segment.
+        levels = [
+            ast.literal_eval(value) if isinstance(value, str) else value
+            for value in sleep["levels"]
+        ]
+        stages = pd.DataFrame.from_records(
+            [
+                {"sleep_summary_id": row_id, **segment}
+                for row_id, value in enumerate(levels)
+                for segment in value["data"]
+            ],
+            columns=[
+                "sleep_summary_id",
+                "dateTime",
+                "level",
+                "seconds",
+            ],
+        ).rename(
+            columns={
+                "dateTime": "local_time",
+                "level": "type",
+                "seconds": "duration_in_ms",
+            }
+        )
+        stages = stages.merge(
+            sleep[
+                [
+                    "sleep_summary_id",
+                    "sleep_start_day_in_study",
+                    "sleep_end_day_in_study",
+                ]
+            ],
+            on="sleep_summary_id",
+            how="left",
+            validate="many_to_one",
+        )
+
+        stages["timezone_offset"] = pd.Timedelta(hours=0)
+        stages["local_time"] = pd.to_datetime(stages["local_time"])
+        stages["utc_time"] = stages["local_time"]
+
+        stages["duration_in_ms"] *= 1000
+
+        for col in ["sleep_start_day_in_study", "sleep_end_day_in_study"]:
+            stages[col] = pd.to_numeric(stages[col])
+
+        return stages
 
     def load_sleep_summaries(
         self,
@@ -105,6 +158,14 @@ class MCPhasesLoader(BaseLoader):
             columns={
                 "sleep_start_timestamp": "utc_time",
                 "sleep_end_timestamp": "utc_end_time",
+                "duration": "duration_in_ms",
+                "minutes_to_fall_asleep": "minutes_to_fall_asleep",
+                "minutes_asleep": "minutes_asleep",
+                "minutes_awake": "minutes_awake",
+                "minutes_after_wakeup": "minutes_after_wakeup",
+                "time_in_bed": "time_in_bed_in_milliseconds",
+                "efficiency": "sleep_efficiency",
+                "mainSleep": "main_sleep",
             }
         )
         sleep["sleep_start_day_in_study"] = sleep["sleep_start_day_in_study"].astype(
@@ -128,16 +189,45 @@ class MCPhasesLoader(BaseLoader):
         sleep["local_end_time"] = sleep["utc_end_time"]
         sleep["timezone_offset"] = pd.Timedelta(0)
         sleep["calendar_date"] = sleep["utc_end_time"].dt.normalize()
-        """ 
-        'id', 'study_interval', 'is_weekend', 'sleep_start_day_in_study',
-       'sleep_start_timestamp', 'sleep_end_day_in_study',
-       'sleep_end_timestamp', 'duration', 'minutestofallasleep',
-       'minutesasleep', 'minutesawake', 'minutesafterwakeup', 'timeinbed',
-       'efficiency', 'type', 'infocode', 'levels', 'mainsleep'
 
-        """
+        # Let's add the summary information to the main
+        # sleep summary from the "levels" column
+        levels = [
+            ast.literal_eval(value) if isinstance(value, str) else value
+            for value in sleep["levels"]
+        ]
+
+        # One row per original record, with flattened summary columns.
+        summary = pd.json_normalize(
+            [value["summary"] for value in levels], sep="_"
+        )  # .add_prefix("summary_")
+        summary.index = sleep.index
+
+        sleep = pd.concat([sleep, summary], axis=1)
+        sleep["sleep_summary_id"] = range(len(sleep))
+
+        if not (start_date is None):
+            sleep = sleep[
+                sleep["calendar_date"] >= pd.Timestamp(start_date).normalize()
+            ]
+        if not (end_date is None):
+            sleep = sleep[sleep["calendar_date"] < pd.Timestamp(end_date).normalize()]
 
         return sleep
+
+    def load_sleep_summary(
+        self,
+        user_id: str,
+        start_date: pd.Timestamp,
+        end_date: pd.Timestamp,
+        drop_duplicates: bool = True,
+    ) -> pd.DataFrame:
+        return self.load_sleep_summaries(
+            user_id=user_id,
+            start_date=start_date,
+            end_date=end_date,
+            drop_duplicates=drop_duplicates,
+        )
 
     def get_user_list(self) -> list:
         return self.load_subject_info()["id"].unique()
@@ -146,32 +236,43 @@ class MCPhasesLoader(BaseLoader):
         return self.get_user_list()
 
     def _get_user_start_date(
-        self, user_id: str, heart_rate: Union[pd.DataFrame, None] = None, **kwargs
+        self, user_id: str, sleep_stages: Union[pd.DataFrame, None] = None, **kwargs
     ) -> pd.Timestamp:
-        """Pick the start date (anchor + 0..6 days) whose weekends best match is_weekend."""
+        """
+        Sleep stages from the sleep data have the actual dates.
+        We can use them to retrieve the correct start dates from the
+        participants.
+        """
         if not (user_id in self.start_dates.keys()):
-            if heart_rate is None:
+            if sleep_stages is None:
+                sleep_stages = self.sleep_stages(user_id=user_id, **kwargs)
+            if len(sleep_stages) > 0:
+                best_guess = sleep_stages.loc[
+                    sleep_stages["local_time"] == sleep_stages["local_time"].min(),
+                    "sleep_start_day_in_study",
+                ].unique()[0]
+
+            else:
                 heart_rate = self.load_heart_rate(user_id=user_id, **kwargs)
-            # one is_weekend value per study day (majority vote in case of noise)
-            per_day = heart_rate.groupby("day_in_study")["is_weekend"].agg(
-                lambda s: s.mode().iat[0]
-            )
-            days = per_day.index.to_numpy() - 1
-            observed = per_day.to_numpy().astype(bool)
-
-            anchor = pd.Timestamp(2022, 1, 1)
-            scores = []
-            for k in range(7):
-                start = anchor + pd.Timedelta(days=k)
-                dow = (start.dayofweek + days) % 7  # Mon=0 ... Sun=6
-                scores.append(((dow >= 5) == observed).mean())
-
-            k_best = int(np.argmax(scores))
-            if scores[k_best] < 1:
-                print(
-                    f"warning: {user_id} best weekend match only {scores[k_best]:.0%}"
+                # one is_weekend value per study day (majority vote in case of noise)
+                per_day = heart_rate.groupby("day_in_study")["is_weekend"].agg(
+                    lambda s: s.mode().iat[0]
                 )
-            best_guess = anchor + pd.Timedelta(days=k_best)
+                days = per_day.index.to_numpy() - 1
+                observed = per_day.to_numpy().astype(bool)
+
+                anchor = pd.Timestamp(2022, 1, 1)
+                scores = []
+                for k in range(7):
+                    start = anchor + pd.Timedelta(days=k)
+                    dow = (start.dayofweek + days) % 7  # Mon=0 ... Sun=6
+                    scores.append(((dow >= 5) == observed).mean())
+
+                k_best = int(np.argmax(scores))
+                if scores[k_best] < 1:
+                    print(
+                        f"warning: {user_id} best weekend match only {scores[k_best]:.0%}"
+                    )
+                best_guess = anchor + pd.Timedelta(days=k_best)
             self.start_dates[user_id] = best_guess
-        return self.start_dates[user_id]
         return self.start_dates[user_id]
