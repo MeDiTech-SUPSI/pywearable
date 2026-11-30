@@ -69,8 +69,8 @@ class LifeSnapsParquetLoader(BaseLoader):
 
             LifeSnaps dataset doesn't have raw respiration data. Therefore
             this function will always return an empty :class:`pd.DataFrame`.
-            You can use the function :func:`load_respiration_summaries` that
-            returns a summary of night respiration data.
+            For a summary of nighttime respiration, use
+            :meth:`~pywearable.loader.LifeSnapsParquetLoader.load_respiration_summaries`.
 
 
         Parameters
