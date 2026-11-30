@@ -25,6 +25,116 @@ class MCPhasesLoader(BaseLoader):
         self.subject_info = None
         self.start_dates = {}
 
+    def load_calories(
+        self,
+        user_id: str,
+        start_date: pd.Timestamp = None,
+        end_date: pd.Timestamp = None,
+        chunksize=100000,
+        source: Literal["raw", "processed"] = "processed",
+    ) -> pd.DataFrame:
+        pass
+
+    def load_active_minutes(
+        self,
+        user_id: str,
+        start_date: pd.Timestamp = None,
+        end_date: pd.Timestamp = None,
+        chunksize=100000,
+        source: Literal["raw", "processed"] = "processed",
+    ) -> pd.DataFrame:
+        pass
+
+    def load_active_zone_minutes(
+        self,
+        user_id: str,
+        start_date: pd.Timestamp = None,
+        end_date: pd.Timestamp = None,
+        chunksize=100000,
+        source: Literal["raw", "processed"] = "processed",
+    ) -> pd.DataFrame:
+        pass
+
+    def load_altitude(
+        self,
+        user_id: str,
+        start_date: pd.Timestamp = None,
+        end_date: pd.Timestamp = None,
+        chunksize=100000,
+        source: Literal["raw", "processed"] = "processed",
+    ) -> pd.DataFrame:
+        pass
+
+    def load_calories(
+        self,
+        user_id: str,
+        start_date: pd.Timestamp = None,
+        end_date: pd.Timestamp = None,
+        chunksize=100000,
+        source: Literal["raw", "processed"] = "processed",
+    ) -> pd.DataFrame:
+        pass
+
+    def load_computed_temperature(
+        self,
+        user_id: str,
+        start_date: pd.Timestamp = None,
+        end_date: pd.Timestamp = None,
+        chunksize=100000,
+        source: Literal["raw", "processed"] = "processed",
+    ) -> pd.DataFrame:
+        pass
+
+    def load_demographic_v02_max(
+        self,
+        user_id: str,
+        start_date: pd.Timestamp = None,
+        end_date: pd.Timestamp = None,
+        chunksize=100000,
+        source: Literal["raw", "processed"] = "processed",
+    ) -> pd.DataFrame:
+        pass
+
+    def load_distance(
+        self,
+        user_id: str,
+        start_date: pd.Timestamp = None,
+        end_date: pd.Timestamp = None,
+        chunksize=100000,
+        source: Literal["raw", "processed"] = "processed",
+    ) -> pd.DataFrame:
+        pass
+
+    def load_estimated_oxygen_variation(
+        self,
+        user_id: str,
+        start_date: pd.Timestamp = None,
+        end_date: pd.Timestamp = None,
+        chunksize=100000,
+        source: Literal["raw", "processed"] = "processed",
+    ) -> pd.DataFrame:
+        pass
+
+    def load_exercise(
+        self,
+        user_id: str,
+        start_date: pd.Timestamp = None,
+        end_date: pd.Timestamp = None,
+        chunksize=100000,
+        source: Literal["raw", "processed"] = "processed",
+    ) -> pd.DataFrame:
+        pass
+
+    def load_glucose(
+        self,
+        user_id: str,
+        start_date: pd.Timestamp = None,
+        end_date: pd.Timestamp = None,
+        chunksize=100000,
+        source: Literal["raw", "processed"] = "processed",
+    ) -> pd.DataFrame:
+        pass
+
     def load_heart_rate(
         self,
         user_id: str,
@@ -51,7 +161,7 @@ class MCPhasesLoader(BaseLoader):
         hr["day_in_study"] = hr["day_in_study"].astype(float)
         hr["utc_time"] = pd.to_timedelta(hr["utc_time"])
         hr = hr.sort_values(["day_in_study", "utc_time"], ascending=True)
-        user_start_date = self._get_user_start_date(user_id=user_id, heart_rate=hr)
+        user_start_date = self._get_user_start_date(user_id=user_id)
 
         hr["utc_time"] = (
             user_start_date
@@ -66,6 +176,66 @@ class MCPhasesLoader(BaseLoader):
             hr = hr[hr[time_col] < pd.Timestamp(end_date)]
         return hr
 
+    def load_hrv_samples(
+        self,
+        user_id: str,
+        start_date: pd.Timestamp = None,
+        end_date: pd.Timestamp = None,
+        chunksize=100000,
+        source: Literal["raw", "processed"] = "processed",
+    ) -> pd.DataFrame:
+        pass
+
+    def load_height_and_weight(
+        self,
+        user_id: str,
+        start_date: pd.Timestamp = None,
+        end_date: pd.Timestamp = None,
+        chunksize=100000,
+        source: Literal["raw", "processed"] = "processed",
+    ) -> pd.DataFrame:
+        pass
+
+    def load_hormones(
+        self,
+        user_id: str,
+        start_date: pd.Timestamp = None,
+        end_date: pd.Timestamp = None,
+        chunksize=100000,
+        source: Literal["raw", "processed"] = "processed",
+    ) -> pd.DataFrame:
+        pass
+
+    def load_respiration_summaries(
+        self,
+        user_id,
+        start_date=None,
+        end_date=None,
+        chunksize=10000,
+        source: Literal["raw", "processed"] = "raw",
+    ) -> pd.DataFrame:
+        pass
+
+    def load_resting_heart_rate(
+        self,
+        user_id: str,
+        start_date: Union[pd.Timestamp, None] = None,
+        end_date: Union[pd.Timestamp, None] = None,
+        chunksize=10000,
+        source: Literal["raw", "processed"] = "raw",
+    ) -> pd.DataFrame:
+        pass
+
+    def load_self_report(
+        self,
+        user_id: str,
+        start_date: pd.Timestamp = None,
+        end_date: pd.Timestamp = None,
+        chunksize=100000,
+        source: Literal["raw", "processed"] = "processed",
+    ) -> pd.DataFrame:
+        pass
+
     def load_subject_info(self) -> pd.DataFrame:
         if self.subject_info is None:
             self.subject_info = pd.read_csv(self.root_folder / "subject-info.csv")
@@ -76,13 +246,24 @@ class MCPhasesLoader(BaseLoader):
         user_id,
         start_date=None,
         end_date=None,
-        source: Literal["raw", "processed"] = "processed",
+        chunksize=100000,
+        source: Literal["raw", "processed"] = "raw",
     ) -> pd.DataFrame:
-        sleep = self.load_sleep_summaries(
-            user_id=user_id, drop_duplicates=False  # , source=source
-        )
-        print(sleep)
-        print(sleep.columns)
+        if source == "raw":
+            iter_csv = pd.read_csv(
+                self.root_folder / "sleep.csv", iterator=True, chunksize=chunksize
+            )
+            sleep = pd.concat([chunk[chunk["id"] == user_id] for chunk in iter_csv])
+        elif source == "processed":
+            path_to_file = self.root_folder / "_processed" / f"{user_id}" / "sleep.csv"
+            if not path_to_file.exists():
+                return pd.DataFrame()
+            sleep = pd.read_csv(
+                self.root_folder / "_processed" / f"{user_id}" / "sleep.csv"
+            )
+
+        sleep["sleep_summary_id"] = range(len(sleep))
+
         # One row per sleep segment.
         levels = [
             ast.literal_eval(value) if isinstance(value, str) else value
@@ -129,6 +310,11 @@ class MCPhasesLoader(BaseLoader):
         for col in ["sleep_start_day_in_study", "sleep_end_day_in_study"]:
             stages[col] = pd.to_numeric(stages[col])
 
+        if not (start_date is None):
+            stages = stages[stages["utc_time"] >= start_date]
+        if not (end_date is None):
+            stages = stages[stages["utc_time"] < end_date]
+
         return stages
 
     def load_sleep_summaries(
@@ -140,6 +326,7 @@ class MCPhasesLoader(BaseLoader):
         chunksize=100000,
         drop_duplicates: bool = True,
     ) -> pd.DataFrame:
+        # TODO we need to add sleep score here
         if source == "raw":
             iter_csv = pd.read_csv(
                 self.root_folder / "sleep.csv", iterator=True, chunksize=chunksize
@@ -152,6 +339,7 @@ class MCPhasesLoader(BaseLoader):
             sleep = pd.read_csv(
                 self.root_folder / "_processed" / f"{user_id}" / "sleep.csv"
             )
+
         user_start_date = self._get_user_start_date(user_id=user_id)
 
         sleep = sleep.rename(
@@ -212,6 +400,10 @@ class MCPhasesLoader(BaseLoader):
             ]
         if not (end_date is None):
             sleep = sleep[sleep["calendar_date"] < pd.Timestamp(end_date).normalize()]
+        # There are several duplicate rows
+        sleep = sleep.drop_duplicates(
+            subset=["local_time", "local_end_time"], keep="first"
+        )
 
         return sleep
 
@@ -220,6 +412,8 @@ class MCPhasesLoader(BaseLoader):
         user_id: str,
         start_date: pd.Timestamp,
         end_date: pd.Timestamp,
+        source: Literal["raw", "processed"] = "raw",
+        chunksize=100000,
         drop_duplicates: bool = True,
     ) -> pd.DataFrame:
         return self.load_sleep_summaries(
@@ -228,6 +422,14 @@ class MCPhasesLoader(BaseLoader):
             end_date=end_date,
             drop_duplicates=drop_duplicates,
         )
+
+    def load_stress_score(
+        self,
+        user_id: str,
+        start_date: pd.Timestamp,
+        end_date: pd.Timestamp,
+    ) -> pd.DataFrame:
+        pass
 
     def get_user_list(self) -> list:
         return self.load_subject_info()["id"].unique()
@@ -245,12 +447,19 @@ class MCPhasesLoader(BaseLoader):
         """
         if not (user_id in self.start_dates.keys()):
             if sleep_stages is None:
-                sleep_stages = self.sleep_stages(user_id=user_id, **kwargs)
+                sleep_stages = self.load_sleep_stages(user_id=user_id, **kwargs)
             if len(sleep_stages) > 0:
-                best_guess = sleep_stages.loc[
+                # Start date can be determined as
+                # starting from the "sleep_start_day_in_study" corresponding to the
+                # minimum local_time
+                min_time = sleep_stages["local_time"].min().normalize()
+                day_of_min_time = sleep_stages.loc[
                     sleep_stages["local_time"] == sleep_stages["local_time"].min(),
                     "sleep_start_day_in_study",
-                ].unique()[0]
+                ].iloc[0]
+                best_guess: pd.Timestamp = (
+                    min_time - pd.Timedelta(day_of_min_time - 1)
+                ).normalize()
 
             else:
                 heart_rate = self.load_heart_rate(user_id=user_id, **kwargs)
