@@ -2660,7 +2660,6 @@ def _compute_sleep_boundaries(
 
         boundaries.loc[calendar_date, "wakeup"] = wakeup_local
         boundaries.loc[calendar_date, "__wakeup_elapsed"] = wakeup_elapsed
-
     return boundaries
 
 
@@ -3425,13 +3424,17 @@ def _nightly_sleep_statistics(
             user_statistics_list = []
             for statistic in statistics:
                 # Get series with metrics by calendar date.
-                ser: pd.Series = SLEEP_STATISTICS_DICT[statistic](
-                    sleep_summary=sleep_summary,
-                    sleep_stages=sleep_stages,
-                    chronotype=user_chronotype,
-                ).reindex(sleep_summary.index)
+                ser: pd.Series = (
+                    SLEEP_STATISTICS_DICT[statistic](
+                        sleep_summary=sleep_summary,
+                        sleep_stages=sleep_stages,
+                        chronotype=user_chronotype,
+                    )
+                    .reindex(sleep_summary.index)
+                    .rename(statistic)
+                )
 
-                user_statistics_list.append(ser.rename(statistic))
+                user_statistics_list.append(ser)
             user_frame = pd.concat(user_statistics_list, axis=1)
         else:
             user_frame = pd.DataFrame(
